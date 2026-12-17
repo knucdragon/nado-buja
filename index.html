@@ -141,6 +141,7 @@ details.def[open] summary{margin-bottom:6px}
 .chips b{color:var(--ink);font-weight:700}
 .honest{padding:14px 18px;background:var(--coralbg);border-radius:16px;margin:16px 0}
 .honest>b:first-child{color:var(--coral)}
+.pickset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 16px}.pickset label{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--mute)}.pickset input{width:100%;color:var(--ink);font-weight:600}
 .ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
 .ctl label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .zc{min-height:34px;padding:0 10px;border-radius:10px;font-weight:600;font-variant-numeric:tabular-nums}.zc.lo{color:var(--coral)}.zc[aria-pressed=true]{outline:2px solid var(--sky2);background:var(--soft)}
@@ -175,6 +176,7 @@ input[type=range]{width:100%;min-height:44px}
 <h2 id="pk-title">다음 회차 추천 번호</h2>
 <p class="mute" id="pk-sub"></p>
 <div class="modes" id="modes" role="group" aria-label="추천 방식"></div>
+<div class="pickset"><label>꼭 넣을 번호<input type="text" id="fixed" placeholder="예: 7, 23" inputmode="decimal" autocomplete="off"></label><label>뺄 번호<input type="text" id="excl" placeholder="예: 1, 45" inputmode="decimal" autocomplete="off"></label></div>
 <div class="actions">
 <button class="primary" id="regen"><span class="ic">🎲</span>다시 뽑기</button>
 <button id="useSaved"><span class="ic">📌</span>이번 주 기록</button>
@@ -194,11 +196,7 @@ input[type=range]{width:100%;min-height:44px}
 </div>
 <div id="games"></div>
 <div class="cover" id="cover" aria-live="polite"></div>
-<details class="def" id="settings"><summary><span class="ic">🔒</span> 고정수·제외수·가중치·필터 설정</summary>
-<div class="ctl">
-<label>고정수(반드시 포함, 쉼표로 구분)<input type="text" id="fixed" placeholder="예: 7, 23" inputmode="numeric"></label>
-<label>제외수(빼고 뽑기)<input type="text" id="excl" placeholder="예: 1, 45" inputmode="numeric"></label>
-</div>
+<details class="def" id="settings"><summary><span class="ic">🎛️</span> 통계 경향형 세부 조정</summary>
 <p class="small mute">통계 경향형·종합형 번호 가중치 — 각 신호를 얼마나 반영할지 정함(0이면 무시, 음수면 반대로)</p>
 <div class="ctl" id="weights"></div>
 <p class="small mute" id="filterText"></p>
@@ -512,6 +510,7 @@ function loadSt(){try{const o=JSON.parse(localStorage.getItem(ST_KEY)||'{}');if(
 function curProbModel(){const P=A.prob;return P.models.find(m=>m.key===(probKey||P.best))||P.models[0]}
 const W={hot50:'최근 50회 빈도',ewma:'지수가중 빈도(칼만 근사)',trans:'직전 회 번호에서의 전이',overdue:'미출 기간(오래 안 나옴)'};
 let weights={},kappa=.35;
+function hasCond(){return parseNums('fixed').length>0||parseNums('excl').length>0}
 function parseNums(id){return [...new Set(($(id).value.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=45))]}
 function pick(){const P=A.recommend.params,fixed=parseNums('fixed').slice(0,5),ex=new Set(parseNums('excl'));fixed.forEach(v=>ex.delete(v));const pool=[];for(let i=1;i<=45;i++)if(!ex.has(i)&&!fixed.includes(i))pool.push(i);const need=6-fixed.length;if(pool.length<need)return null;const sc=i=>Object.keys(weights).reduce((s,k)=>s+P.signals[k][i-1]*weights[k],0);const trendDraw=()=>{let cand=pool.map(i=>({i,w:Math.exp(kappa*sc(i))}));const out=[...fixed];for(let k=0;k<need;k++){const tot=cand.reduce((s,c)=>s+c.w,0);let r=Math.random()*tot,j=0;while(r>cand[j].w&&j<cand.length-1){r-=cand[j].w;j++}out.push(cand[j].i);cand.splice(j,1)}return out.sort((a,b)=>a-b)};const uniDraw=()=>{const c=[...pool],out=[...fixed];for(let k=0;k<need;k++){out.push(c.splice(Math.floor(Math.random()*c.length),1)[0])}return out.sort((a,b)=>a-b)};const n=+$('nGames').value,res=[];const key=g=>g.join('-');let tries=0;
 if(mode==='tend'){const T=A.tendency;const sc=T&&T.weights.length?tendScore:()=>0;const cands=[];for(let k=0;k<6000;k++){const g=uniDraw();if(!tooClose(g))cands.push([sc(g),g])}cands.sort((a,b)=>b[0]-a[0]);const top=cands.slice(0,Math.max(n*4,Math.floor(cands.length/50)));while(res.length<n&&top.length){const g=top.splice(Math.floor(Math.random()*top.length),1)[0][1];if(!res.some(r=>key(r)===key(g)))res.push(g)}return res}
@@ -533,10 +532,10 @@ $('modes').innerHTML=`<div class="mmain">${main.map(m=>{const I=MI(m);return`<bu
 weights={...P.default_weights};kappa=P.kappa;$('weights').innerHTML=Object.keys(W).map(k=>`<label>${W[k]} <output id="o-${k}">${weights[k]}</output><input type="range" id="w-${k}" min="-1" max="2" step="0.5" value="${weights[k]}"></label>`).join('')+`<label>가중치 세기(κ) <output id="o-k">${kappa}</output><input type="range" id="w-k" min="0" max="1.5" step="0.05" value="${kappa}"></label>`;
 Object.keys(W).forEach(k=>$('w-'+k).oninput=e=>{weights[k]=+e.target.value;$('o-'+k).textContent=e.target.value});$('w-k').oninput=e=>{kappa=+e.target.value;$('o-k').textContent=e.target.value};
 const F=P.filters;$('filterText').textContent=`균형형 필터: 총합 ${F.sum[0]}~${F.sum[1]}, 홀수 ${F.odd[0]}~${F.odd[1]}개, 저번호 ${F.low[0]}~${F.low[1]}개, AC값 ${F.acMin} 이상, 연번 ${F.consecMax}쌍 이하, 한 번호대 ${F.maxZoneMax}개 이하, 동끝수 ${F.ldMaxSameMax}개 이하. 모든 모드에서 역대 1등과 5개 이상 겹치는 조합은 제외.`;
-$('modes').onclick=e=>{const b=e.target.closest('.mode');if(!b)return;mode=b.dataset.m;syncRegen();document.querySelectorAll('.mode').forEach(x=>x.setAttribute('aria-pressed',x===b));renderProbBox();saveSt();if(usingSaved)showSaved();else regen()};
-$('regen').onclick=regen;$('useSaved').onclick=showSaved;$('nGames').onchange=()=>{saveSt();usingSaved?showSaved():regen()};
+$('modes').onclick=e=>{const b=e.target.closest('.mode');if(!b)return;mode=b.dataset.m;syncRegen();document.querySelectorAll('.mode').forEach(x=>x.setAttribute('aria-pressed',x===b));renderProbBox();saveSt();if(usingSaved&&!hasCond())showSaved();else regen()};
+$('regen').onclick=regen;$('useSaved').onclick=showSaved;$('nGames').onchange=()=>{saveSt();usingSaved&&!hasCond()?showSaved():regen()};
 $('slipBtn').onclick=()=>{slip=!slip;$('slipBtn').setAttribute('aria-pressed',slip);saveSt();showGames(games)};
-['fixed','excl'].forEach(i=>$(i).addEventListener('change',saveSt));
+{let tm;['fixed','excl'].forEach(i=>$(i).addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{saveSt();hasCond()?regen():showSaved()},450)}))}
 $('probModel').onchange=e=>{probKey=e.target.value;saveSt();renderProbBox();if(mode==='prob')regen()};
 $('share').onclick=async()=>{const t=`${A.meta.next_round}회 추천 번호\n`+games.map((g,i)=>`${String.fromCharCode(65+i)}: ${g.join(' ')}`).join('\n');const su=/github\.io$/.test(location.hostname)?location.origin+location.pathname:'';if(navigator.share){try{await navigator.share(su?{text:t,url:su}:{text:t});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(t);$('copied').textContent='복사함'}catch(e){$('copied').textContent='보내기 안 됨'}};
 $('copy').onclick=async()=>{const t=games.map((g,i)=>`${String.fromCharCode(65+i)}: ${g.join(' ')}`).join('\n');try{await navigator.clipboard.writeText(t);$('copied').textContent='복사함'}catch(e){$('copied').textContent='복사 안 됨 — 번호를 직접 선택해 복사'}};
@@ -544,7 +543,7 @@ const S=A.summary,pop=A.popularity.pattern;
 const PB=A.prob,bm=PB?PB.models.find(m=>m.key===PB.best):null,c5=PB?PB.cover[4]:null;
 
 renderProbBox();
-showSaved()}
+hasCond()?regen():showSaved()}
 function renderProbBox(){const P=A.prob,box=$('probBox');if(!P||mode!=='prob'){box.hidden=true;return}box.hidden=false;const m=curProbModel(),cur=m.current;
 $('probModel').innerHTML=P.models.map(x=>`<option value="${x.key}" ${x.key===m.key?'selected':''}>${esc(x.name)}${x.key===P.best?' · 검증 1위':''}</option>`).join('');
 const order=cur.map((p,i)=>[p,i+1]).sort((a,b)=>b[0]-a[0]),top=new Set(order.slice(0,6).map(x=>x[1]));const lo=Math.min(...cur,P.base),hi=Math.max(...cur,P.base),pad=Math.max(.002,(hi-lo)*.15),y0=lo-pad,y1=hi+pad;
@@ -554,7 +553,7 @@ $('probKv').innerHTML=[[`${order[0][1]}번 ${fmt(order[0][0]*100,2)}%`,'가장 �
 const nm=P.models.length,ok=m.p*nm<0.05;$('probNote').innerHTML=ok?`<b class="acc">이 모형은 ${P.start_round}회부터 균등 확률보다 잘 맞았음(${pp(m.p)}, 모형 ${nm}개 보정 후에도 유의)</b>`:`${P.start_round}회부터 매주 그 전 자료만으로 미리 계산해 본 결과, 균등 확률(13.33%)보다 잘 맞지 않음(${pp(m.p)}). 확률 차이는 우연 수준이라 참고용.${m.key==='numstate'?' 이 모형은 번호마다 차이가 크게 보이지만 실제로는 균등보다 덜 맞음 — 과거 우연을 패턴으로 착각한 전형적인 예':''}`}
 function showSaved(){usingSaved=true;const lst=(mode==='prob'&&probKey&&probKey!==A.prob.best)?[]:(A.recommend.picks[mode]||[]);if(!lst.length){regen();return}games=lst.map(x=>x.m).slice(0,+$('nGames').value);if(games.length<+$('nGames').value&&lst.length){regen();return}showGames(games);$('useSaved').classList.add('primary');$('regen').classList.remove('primary')}
 function syncRegen(){$('regen').hidden=mode==='prob'}
-function regen(){usingSaved=false;const r=pick();if(!r){$('games').innerHTML='<p class="acc">고정수·제외수 조건으로는 뽑을 수 없음</p>';$('cover').innerHTML='';return}games=r;showGames(games);$('regen').classList.add('primary');$('useSaved').classList.remove('primary')}
+function regen(){usingSaved=false;const r=pick();if(!r){$('games').innerHTML='<p class="acc">꼭 넣을 번호·뺄 번호 조건으로는 뽑을 수 없음</p>';$('cover').innerHTML='';return}games=r;showGames(games);$('regen').classList.add('primary');$('useSaved').classList.remove('primary')}
 
 // ── 종합 판정 ──
 function renderVerdict(){const S=A.summary,g=A.global_mc;const sig=A.tests.filter(t=>t.q<0.05);const drawSig=sig.filter(t=>!['인기 번호','이월','자동 발급기'].includes(t.group));
