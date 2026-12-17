@@ -109,12 +109,9 @@ details.def[open] summary{margin-bottom:6px}
 <nav class="top" aria-label="화면 메뉴"><div class="bar"><div class="tabs" id="tabs"></div></div><div class="subtabs" id="subtabs" hidden></div></nav>
 
 <style>
-.ball{position:relative;isolation:isolate;display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;font:800 16px/1 Paperlogy,'Pretendard Variable',sans-serif;letter-spacing:-.04em;color:#1b2233;background:radial-gradient(circle at 34% 26%,color-mix(in srgb,var(--c) 55%,#fff) 0,var(--c) 42%,color-mix(in srgb,var(--c) 78%,#000) 100%);box-shadow:0 4px 8px -2px rgba(18,24,38,.28),inset 0 -2px 4px rgba(0,0,0,.12)}
-.ball::before{content:"";position:absolute;inset:17%;border-radius:50%;background:#fff;box-shadow:inset 0 1px 1px rgba(0,0,0,.12);z-index:-1}
-.ball::after{content:"";position:absolute;left:16%;top:7%;width:34%;height:20%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.9),rgba(255,255,255,0));transform:rotate(-28deg);pointer-events:none}
-.ball.s{width:32px;height:32px;font-size:11.5px;box-shadow:0 2px 5px -1px rgba(18,24,38,.25),inset 0 -2px 3px rgba(0,0,0,.1)}
-.ball.xs{width:26px;height:26px;font-size:10px;box-shadow:0 1px 3px rgba(18,24,38,.22)}
-.ball.xs::before{inset:14%}.ball.xs::after{display:none}
+.ball{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;font:800 17px/1 Paperlogy,'Pretendard Variable',sans-serif;letter-spacing:-.04em;color:#121826;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 86%,#000));box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.ball.s{width:32px;height:32px;font-size:12.5px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.08)}
+.ball.xs{width:26px;height:26px;font-size:10.5px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.08)}
 .balls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .plus{color:var(--mute);font-weight:700}
 .modes{margin:18px 0}.mmain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
